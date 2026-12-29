@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import BackButton from "@/components/BackButton";
 
@@ -32,14 +32,6 @@ export default function AdminDashboard({ logs }: { logs: any[] }) {
   };
 
   const [mobileView, setMobileView] = useState<'list' | 'detail'>('list');
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!mounted) return null;
-
   if (!currentLogs || currentLogs.length === 0) {
     return (
       <div className="min-h-screen bg-bg text-primary p-8 flex items-center justify-center">

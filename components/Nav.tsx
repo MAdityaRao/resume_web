@@ -38,21 +38,16 @@ export default function Nav() {
       initial={{ y: -100 }}
       animate={{ y: 0 }}
       transition={{ type: "spring", stiffness: 80, damping: 18 }}
-      className="fixed top-0 inset-x-0 z-50 bg-bg/90 backdrop-blur-sm border-b border-border"
+      className="fixed top-3 left-1/2 z-50 w-[calc(100%-1.5rem)] max-w-6xl -translate-x-1/2 rounded-2xl border border-white/70 bg-white/65 shadow-[0_12px_40px_rgba(31,35,48,0.08)] backdrop-blur-2xl"
     >
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div className="mx-auto h-14 px-4 sm:px-5 flex items-center justify-between gap-4">
         <a
           href="#top"
           onClick={(e) => handleScroll(e, "#top")}
           className="flex items-center gap-3 font-display font-bold text-lg text-primary tracking-tight"
         >
-          <motion.img
-            whileHover={{ scale: 1.08, rotate: 4 }}
-            src="/aditya.jpg"
-            alt="Aditya"
-            className="w-8 h-8 rounded-full object-cover object-top border border-border"
-          />
-          Aditya<span className="text-primary">.</span>
+          <span className="grid h-9 w-9 place-items-center rounded-full bg-primary text-sm text-white shadow-sm">AR</span>
+          <span>Aditya<span className="text-coral">.</span></span>
         </a>
 
               {/* Desktop Nav */}

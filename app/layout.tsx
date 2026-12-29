@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import AmbientBackground from "@/components/Ambientbackground";
-import CustomCursor from "@/components/CustomCursor";
 
 export const metadata: Metadata = {
   title: "Aditya — AI/ML Developer, Voice AI & LLM Systems",
@@ -17,7 +16,6 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <CustomCursor />
         <AmbientBackground />
         {children}
       </body>

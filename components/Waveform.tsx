@@ -9,105 +9,81 @@ type Props = {
   height?: number;
 };
 
-// Uniform color for a professional, non-AI look.
-const STOPS: [number, string][] = [
-  [0, "234, 179, 8"], // yellow-500
-  [1, "234, 179, 8"], // yellow-500
-];
-
-function colorAt(t: number) {
-  return STOPS[0][1];
-}
-
 export default function Waveform({ mode, getLevels, active = true, height = 160 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const rafRef = useRef<number>();
+  const rafRef = useRef<number | null>(null);
   const tRef = useRef(0);
   const barsRef = useRef<number[]>([]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const maybeCtx = canvas.getContext("2d");
+    const activeCanvas: HTMLCanvasElement = canvas;
+    const maybeCtx = activeCanvas.getContext("2d");
     if (!maybeCtx) return;
     const ctx = maybeCtx;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const BAR_COUNT = 48;
-    if (barsRef.current.length === 0) {
-      barsRef.current = new Array(BAR_COUNT).fill(0.08);
-    }
+    const BAR_COUNT = 40;
+    if (barsRef.current.length !== BAR_COUNT) barsRef.current = new Array(BAR_COUNT).fill(0.04);
 
     function resize() {
-      if (!canvas) return;
-      const rect = canvas.getBoundingClientRect();
-
-  canvas.width = rect.width * dpr;
-  canvas.height = rect.height * dpr;
-
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.scale(dpr, dpr);
+      const rect = activeCanvas.getBoundingClientRect();
+      activeCanvas.width = Math.round(rect.width * dpr);
+      activeCanvas.height = Math.round(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
+
     resize();
     window.addEventListener("resize", resize);
+    const resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(activeCanvas);
 
     function frame() {
-      if (!canvas || !ctx) return;
-      const w = canvas.clientWidth;
-const h = canvas.clientHeight;
+      const w = activeCanvas.clientWidth;
+      const h = activeCanvas.clientHeight;
+      if (!w || !h) {
+        rafRef.current = requestAnimationFrame(frame);
+        return;
+      }
       ctx.clearRect(0, 0, w, h);
+      if (mode !== "live" || !active) {
+        ctx.fillStyle = "rgba(104, 109, 125, 0.28)";
+        ctx.fillRect(0, h / 2 - 1, w, 2);
+        return;
+      }
+
       tRef.current += 0.045;
 
       const bars = barsRef.current;
       const n = bars.length;
-      const gap = w * 0.006;
+      const gap = Math.min(3, w * 0.008);
       const barW = (w - gap * (n - 1)) / n;
-
-      let localData: Uint8Array | null = null;
-      let remoteData: Uint8Array | null = null;
-      let numericLevels: number[] | null = null;
-      if (mode === "live" && getLevels) {
-        const levels = getLevels();
-        if (Array.isArray(levels)) {
-          numericLevels = levels;
-        } else if (levels) {
-          localData = levels.local;
-          remoteData = levels.remote;
-        }
-      }
+      const levels = getLevels?.();
+      const numericLevels = Array.isArray(levels)
+        ? levels
+        : levels
+          ? [...(levels.local ?? []), ...(levels.remote ?? [])].map((value) => value / 255)
+          : [];
 
       for (let i = 0; i < n; i++) {
-        let target: number;
-        if (mode === "ambient") {
-          target =
-            0.12 +
-            Math.abs(Math.sin(tRef.current * 0.6 + i * 0.35)) * 0.22 +
-            Math.abs(Math.sin(tRef.current * 0.21 + i * 0.12)) * 0.12;
-        // If we have actual audio data, oscillate bars based on intensity
-        } else if (active && numericLevels) {
-          const idx = Math.min(n - 1, Math.floor((i / n) * numericLevels.length));
-          target = 0.1 + numericLevels[idx] * 1.5;
-        } else if (active && (localData || remoteData)) {
-          const idxL = localData ? Math.floor((i / n) * localData.length) : 0;
-          const idxR = remoteData ? Math.floor((i / n) * remoteData.length) : 0;
-          const vL = localData ? localData[idxL] / 255 : 0;
-          const vR = remoteData ? remoteData[idxR] / 255 : 0;
-          // Scale intensity and apply a smooth pulse
-          target = 0.1 + Math.max(vL, vR) * 1.5;
-        } else {
-          target = 0.06 + Math.abs(Math.sin(tRef.current * 0.4 + i * 0.3)) * 0.05;
-        }
-        bars[i] += (target - bars[i]) * 0.35;
+        const progress = i / (n - 1);
+        const centerDistance = Math.abs(progress * 2 - 1);
+        const signal = numericLevels.length
+          ? numericLevels[Math.min(numericLevels.length - 1, Math.floor(progress * numericLevels.length))]
+          : 0;
+        const idleMotion = 0.5 + 0.5 * Math.sin(tRef.current * 1.6 - progress * Math.PI * 5);
+        const target = 0.035 + Math.min(1, signal * 2.4) * (0.12 + (1 - centerDistance) * 0.38) + idleMotion * 0.035;
+        bars[i] += (target - bars[i]) * (target > bars[i] ? 0.42 : 0.16);
 
-        const barH = bars[i] * h;
+        const barH = Math.max(2, bars[i] * h * 1.4);
         const x = i * (barW + gap);
-        const y = h - barH;
-        const color = colorAt(i / (n - 1));
-        ctx.fillStyle = `rgba(${color}, 1)`;
-        ctx.shadowColor = `rgba(${color}, 0.8)`;
+        const y = (h - barH) / 2;
+        const color = "255, 128, 102";
+        ctx.fillStyle = `rgba(${color}, 0.88)`;
+        ctx.shadowColor = `rgba(${color}, 0.25)`;
         ctx.shadowBlur = 10;
-        const radius = Math.min(barW / 2, 3 * dpr);
-        roundRect(ctx, x, y, barW, barH, radius);
+        roundRect(ctx, x, y, barW, barH, Math.min(barW / 2, 4));
         ctx.fill();
       }
 
@@ -117,6 +93,7 @@ const h = canvas.clientHeight;
 
     return () => {
       window.removeEventListener("resize", resize);
+      resizeObserver.disconnect();
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
   }, [mode, getLevels, active]);
@@ -124,7 +101,7 @@ const h = canvas.clientHeight;
   return (
     <canvas
       ref={canvasRef}
-      style={{ width: "100%", height: "100%", display: "block" }}
+      style={{ width: "100%", height: height, display: "block" }}
       aria-hidden="true"
     />
   );

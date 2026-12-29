@@ -3,42 +3,34 @@
 import { motion } from "framer-motion";
 import { skills } from "@/lib/content";
 
+const accents = ["bg-lilac", "bg-mint", "bg-sky", "bg-[#FFD7B8]", "bg-[#F7C7C3]"];
+
 export default function Skills() {
   return (
     <section id="skills" className="px-4 py-16 md:px-6 md:py-24">
       <div className="mx-auto max-w-6xl">
-        <motion.h2
-          initial={{ opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="text-3xl md:text-4xl font-display font-bold text-primary mb-12 md:mb-16"
-        >
-          Technical Expertise
-        </motion.h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 skill-row">
-          {skills.map((group, i) => (
+        <div className="mb-10">
+          <span className="font-mono text-xs uppercase tracking-[0.18em] text-coral">Toolkit</span>
+          <h2 className="mt-3 text-4xl font-semibold tracking-tight text-primary md:text-6xl">A practical stack.</h2>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {skills.map((group, index) => (
             <motion.div
               key={group.group}
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 18 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-40px" }}
-              transition={{ delay: (i % 3) * 0.08, duration: 0.5 }}
-              whileHover={{ y: -6 }}
-              className="bg-card p-5 sm:p-6 rounded-2xl border border-border min-h-[180px]"
+              transition={{ delay: index * 0.06 }}
+              className="glass-panel min-h-52 rounded-[1.75rem] p-6"
             >
-              <h3 className="text-primary font-semibold mb-6 flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-yellow-500 animate-pulse" />
-                {group.group}
-              </h3>
-              <div className="flex flex-wrap gap-2">
+              <div className={`mb-7 h-10 w-10 rounded-2xl ${accents[index % accents.length]}`} />
+              <h3 className="mb-4 text-lg font-semibold text-primary">{group.group}</h3>
+              <div className="flex flex-wrap gap-x-3 gap-y-2">
                 {group.items.map((item) => (
-                  <motion.span
-                    key={item}
-                    whileHover={{ scale: 1.08, y: -2 }}
-                    className="px-3 py-1 rounded-md bg-white border border-border text-sm text-secondary hover:text-yellow-500 hover:border-yellow-500 transition-colors cursor-default"
-                  >
+                  <span key={item} className="text-sm leading-6 text-secondary">
                     {item}
-                  </motion.span>
+                  </span>
                 ))}
               </div>
             </motion.div>

@@ -8,13 +8,18 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        bg: "#FFFFFF",
-        card: "#F4F4F5",
-        border: "#E4E4E7",
-        primary: "#18181B",
-        secondary: "#71717A",
-        "yellow-500": "#FACC15",
-        "yellow-500-glow": "rgba(250, 204, 21, 0.2)",
+        bg: "#F7F7F2",
+        card: "#FFFFFF",
+        border: "rgba(31, 35, 48, 0.10)",
+        primary: "#1F2330",
+        secondary: "#686D7D",
+        ink: "#1F2330",
+        mint: "#BFE5D5",
+        coral: "#FF8066",
+        lilac: "#D7D1FF",
+        sky: "#C8DCF8",
+        "yellow-500": "#F6C85F",
+        "yellow-500-glow": "rgba(246, 200, 95, 0.20)",
       },
       fontFamily: {
         display: ["var(--font-display)", "sans-serif"],

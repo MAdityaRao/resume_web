@@ -1,7 +1,5 @@
 "use client";
 
-import Image from "next/image";
-import LiveDataAnimation from "./LiveDataAnimation";
 import { motion } from "framer-motion";
 import { experience, education, profile } from "@/lib/content";
 
@@ -15,20 +13,22 @@ export default function About() {
           viewport={{ once: true }}
           className="text-3xl md:text-4xl font-display font-bold text-primary mb-12 md:mb-16"
         >
-          Journey
+          Behind the systems
         </motion.h2>
 
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_2fr] gap-10 md:gap-16 about-grid">
-          {/* Profile Image */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            whileInView={{ opacity: 1, scale: 1 }}
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
-            className="relative h-[260px] sm:h-[330px] lg:h-[400px] w-full rounded-3xl overflow-hidden glass-strong bg-border"
+            className="glass-panel relative min-h-[260px] rounded-[2rem] p-6 sm:p-8"
           >
-            <Image src="/aditya.jpg" alt="Aditya" fill className="object-cover object-top" priority />
-            <div className="absolute bottom-6 left-6 right-6 p-4 bg-white/80 backdrop-blur rounded-xl text-primary text-sm font-medium z-20 shadow-sm">
+            <span className="text-xs font-mono uppercase tracking-[0.18em] text-coral">Current chapter</span>
+            <p className="mt-5 text-balance text-3xl font-semibold leading-tight tracking-tight text-primary">
+              {profile.quote}
+            </p>
+            <div className="mt-8 flex items-center gap-3 border-t border-primary/10 pt-5 text-sm text-secondary">
+              <span className="h-2.5 w-2.5 rounded-full bg-mint" />
               {profile.location}
             </div>
           </motion.div>
