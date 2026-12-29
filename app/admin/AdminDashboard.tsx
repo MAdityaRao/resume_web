@@ -4,30 +4,67 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import BackButton from "@/components/BackButton";
 
-export default function AdminDashboard({ logs }: { logs: any[] }) {
-  const [currentLogs, setCurrentLogs] = useState(logs);
-  const [selectedLog, setSelectedLog] = useState<any | null>(currentLogs[0] || null);
+type AdminLog = {
+  id: string;
+  visitor_name: string | null;
+  created_at: string | Date;
+  conversation: unknown;
+};
+
+type ConversationLine = {
+  from: "agent" | "you";
+  text: string;
+};
+
+function getConversation(log: AdminLog): ConversationLine[] {
+  let data: unknown = log.conversation;
+  if (typeof data === "string") {
+    try {
+      data = JSON.parse(data);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(data)) return [];
+
+  return data.flatMap((message: unknown) => {
+    if (typeof message !== "object" || message === null) return [];
+    const item = message as Record<string, unknown>;
+    const text = typeof item.content === "string" ? item.content : typeof item.text === "string" ? item.text : "";
+    if (!text.trim()) return [];
+    return [{ from: item.role === "assistant" ? "agent" as const : "you" as const, text }];
+  });
+}
+
+export default function AdminDashboard({ logs }: { logs: AdminLog[] }) {
+  const [currentLogs, setCurrentLogs] = useState<AdminLog[]>(logs);
+  const [selectedLog, setSelectedLog] = useState<AdminLog | null>(currentLogs[0] || null);
 
   const handleDelete = async () => {
     if (!selectedLog) return;
     if (!confirm("Are you sure you want to delete this session?")) return;
 
-    const res = await fetch("/api/admin/delete", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Requested-With": "XMLHttpRequest"
-      },
-      body: JSON.stringify({ id: selectedLog.id }),
-    });
+    try {
+      const res = await fetch("/api/admin/delete", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        },
+        body: JSON.stringify({ id: selectedLog.id }),
+      });
 
-    if (res.ok) {
-      const updatedLogs = currentLogs.filter((log: any) => log.id !== selectedLog.id);
+      if (!res.ok) {
+        alert("Could not delete the session. Please try again.");
+        return;
+      }
+
+      const updatedLogs = currentLogs.filter((log) => log.id !== selectedLog.id);
       setCurrentLogs(updatedLogs);
       setSelectedLog(updatedLogs[0] || null);
       if (updatedLogs.length === 0) setMobileView('list');
-    } else {
-      alert("Failed to delete log");
+    } catch {
+      alert("Could not reach the server. Please try again.");
     }
   };
 
@@ -39,16 +76,6 @@ export default function AdminDashboard({ logs }: { logs: any[] }) {
       </div>
     );
   }
-
-  const getConversation = (log: any) => {
-    const data = Array.isArray(log.conversation) ? log.conversation :
-                 (typeof log.conversation === 'string' ? JSON.parse(log.conversation) : []);
-
-    return data.map((msg: any) => ({
-      from: msg.role === 'assistant' ? 'agent' : 'you',
-      text: msg.content || msg.text || ""
-    }));
-  };
 
   const conversation = selectedLog ? getConversation(selectedLog) : [];
 
@@ -121,7 +148,7 @@ export default function AdminDashboard({ logs }: { logs: any[] }) {
             <div className="flex-1 overflow-y-auto p-4 md:p-10 space-y-6 bg-gradient-to-b from-card to-bg">
               {conversation.length > 0 ? (
                 <div className="max-w-3xl mx-auto space-y-4 md:space-y-6 pb-20">
-                  {conversation.map((msg: any, i: number) => (
+                  {conversation.map((msg, i) => (
                     <motion.div
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}

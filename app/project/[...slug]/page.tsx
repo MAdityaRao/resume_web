@@ -2,21 +2,19 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import fs from 'fs';
 import path from 'path';
+import { notFound } from 'next/navigation';
 import BackButton from '@/components/BackButton';
 
-export default async function ProjectPage({ params }: { params: { slug: string[] } }) {
-  const fileName = `${params.slug[params.slug.length - 1]}.md`;
+export default async function ProjectPage({ params }: { params: Promise<{ slug: string[] }> }) {
+  const { slug } = await params;
+  const projectSlug = slug.at(-1);
+  if (!projectSlug || !/^[a-z0-9_-]+$/i.test(projectSlug)) notFound();
+
+  const fileName = `${projectSlug}.md`;
   const filePath = path.join(process.cwd(), 'public', 'project_readme', fileName);
 
   if (!fs.existsSync(filePath)) {
-    return (
-      <div className="p-10 text-white min-h-screen flex items-center justify-center">
-        <div>
-          <h1 className="text-2xl font-bold mb-4">README not found</h1>
-          <p>Looking for: {filePath}</p>
-        </div>
-      </div>
-    );
+    notFound();
   }
 
   const content = fs.readFileSync(filePath, 'utf-8');

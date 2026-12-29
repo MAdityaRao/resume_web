@@ -13,6 +13,7 @@ import {
   LocalAudioTrack,
   DefaultReconnectPolicy,
 } from "livekit-client";
+import { DisconnectReason } from "@livekit/protocol";
 
 export type SessionStatus =
   | "idle"
@@ -58,7 +59,7 @@ export function useAgentSession() {
   const roomRef = useRef<Room | null>(null);
   const localAnalyserRef = useRef<{ analyser: AnalyserNode; cleanup: () => void } | null>(null);
   const remoteAnalyserRef = useRef<{ analyser: AnalyserNode; cleanup: () => void } | null>(null);
-  const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const remoteAudioElementsRef = useRef<Set<HTMLMediaElement>>(new Set());
 
   const pushLine = useCallback((from: "you" | "agent", text: string) => {
     if (!text || !text.trim()) return;
@@ -80,8 +81,8 @@ export function useAgentSession() {
   }, []);
 
   const cleanupMedia = useCallback(() => {
-    audioElRef.current?.remove();
-    audioElRef.current = null;
+    for (const element of remoteAudioElementsRef.current) element.remove();
+    remoteAudioElementsRef.current.clear();
     localAnalyserRef.current?.cleanup();
     remoteAnalyserRef.current?.cleanup();
     localAnalyserRef.current = null;
@@ -96,7 +97,7 @@ export function useAgentSession() {
           if (track.kind === Track.Kind.Audio) {
             const el = track.attach();
             el.autoplay = true;
-            audioElRef.current = el;
+            remoteAudioElementsRef.current.add(el);
             document.body.appendChild(el);
 
             try {
@@ -110,6 +111,17 @@ export function useAgentSession() {
           }
         }
       );
+
+      room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack) => {
+        for (const element of track.detach()) {
+          element.remove();
+          remoteAudioElementsRef.current.delete(element);
+        }
+        if (track.kind === Track.Kind.Audio) {
+          remoteAnalyserRef.current?.cleanup();
+          remoteAnalyserRef.current = null;
+        }
+      });
 
       room.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
         setAgentSpeaking(speakers.some((s) => !s.isLocal));
@@ -127,13 +139,11 @@ export function useAgentSession() {
       });
 
       room.on(RoomEvent.Disconnected, (reason) => {
+        if (roomRef.current !== room) return;
         cleanupMedia();
         roomRef.current = null;
         setAgentSpeaking(false);
-        // 1 === DisconnectReason.CLIENT_INITIATED (the user pressed "End").
-        // Anything else (server drop, timeout, migration) is treated as an
-        // unexpected disconnect, which matters most on flaky campus wifi.
-        if (reason !== undefined && reason !== 1) {
+        if (reason !== undefined && reason !== DisconnectReason.CLIENT_INITIATED) {
           setErrorMessage("Connection dropped — your network may be blocking part of the call.");
           setStatus("error");
         } else {
@@ -181,6 +191,7 @@ export function useAgentSession() {
       });
 
       try {
+        attachRoomListeners(primary);
         await primary.connect(serverUrl, token, CONNECT_OPTS);
         return primary;
       } catch (err) {
@@ -190,6 +201,7 @@ export function useAgentSession() {
         } catch {
           // ignore
         }
+        cleanupMedia();
 
         const relayRoom = new Room({
           adaptiveStream: true,
@@ -197,6 +209,7 @@ export function useAgentSession() {
           reconnectPolicy: new DefaultReconnectPolicy(),
         });
 
+        attachRoomListeners(relayRoom);
         await relayRoom.connect(serverUrl, token, {
           ...CONNECT_OPTS,
           rtcConfig: {
@@ -206,7 +219,7 @@ export function useAgentSession() {
         return relayRoom;
       }
     },
-    []
+    [attachRoomListeners, cleanupMedia]
   );
 
   const connect = useCallback(async () => {
@@ -221,7 +234,6 @@ export function useAgentSession() {
 
       const room = await connectWithFallback(serverUrl, token);
       roomRef.current = room;
-      attachRoomListeners(room);
 
       await room.localParticipant.setMicrophoneEnabled(true);
       await attachMicAnalyser(room);
@@ -237,14 +249,18 @@ export function useAgentSession() {
           : "Could not start the call. Check mic permissions and try again.";
       setErrorMessage(message);
       setStatus("error");
-      roomRef.current?.disconnect();
+      const room = roomRef.current;
       roomRef.current = null;
+      room?.disconnect();
+      cleanupMedia();
+      setAgentSpeaking(false);
     }
-  }, [attachMicAnalyser, attachRoomListeners, connectWithFallback]);
+  }, [attachMicAnalyser, cleanupMedia, connectWithFallback]);
 
   const disconnect = useCallback(() => {
-    roomRef.current?.disconnect();
+    const room = roomRef.current;
     roomRef.current = null;
+    room?.disconnect();
     cleanupMedia();
     setAgentSpeaking(false);
     setStatus("ended");

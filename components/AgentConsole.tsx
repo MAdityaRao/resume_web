@@ -32,20 +32,20 @@ export default function AgentConsole() {
   }
 
   return (
-    <section id="agent" className="px-4 py-16 sm:px-6 md:py-24">
+    <section id="agent" className="scroll-mt-24 px-4 py-10 sm:px-6 sm:py-16 lg:py-20">
       <div className="mx-auto max-w-6xl">
         <div className="mb-10">
-          <span className="font-mono text-xs uppercase tracking-[0.18em] text-coral">Live interview</span>
-          <h2 className="mt-3 text-4xl font-semibold tracking-tight text-primary md:text-6xl">Ask Aditya&apos;s agent.</h2>
+          <span className="font-mono text-xs uppercase tracking-[0.18em] text-coral">Portfolio Q&amp;A</span>
+          <h2 className="mt-3 text-4xl font-semibold tracking-tight text-primary sm:text-5xl md:text-6xl">Ask about my work</h2>
         </div>
 
         <motion.div
           initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="glass-panel grid overflow-hidden rounded-[2rem] lg:grid-cols-[22rem_1fr]"
+          className="glass-panel grid min-w-0 overflow-hidden rounded-2xl lg:grid-cols-[22rem_1fr]"
         >
-          <div className="relative flex min-h-72 flex-col items-center justify-center border-b border-primary/10 p-8 lg:border-b-0 lg:border-r">
+          <div className="relative flex min-h-64 flex-col items-center justify-center border-b border-primary/10 p-6 sm:p-8 lg:border-b-0 lg:border-r">
             {live ? (
               <div className="pointer-events-none absolute inset-8 opacity-80" aria-hidden="true">
                 <Waveform mode="live" getLevels={getLevels} active height={180} />
@@ -85,10 +85,10 @@ export default function AgentConsole() {
             )}
           </div>
 
-          <div className="flex min-h-[32rem] flex-col">
+          <div className="flex min-h-[24rem] flex-col lg:min-h-[27rem]">
             <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 py-6 sm:px-7">
               {transcript.length === 0 ? (
-                <div className="flex h-full min-h-72 flex-col justify-between">
+                <div className="flex h-full min-h-56 flex-col justify-between">
                   <p className="max-w-md text-balance text-lg leading-7 text-secondary">
                     Start a voice session or use chat once the agent is connected.
                   </p>

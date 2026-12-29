@@ -12,6 +12,7 @@ export default function LoginPage() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError("");
     try {
@@ -24,8 +25,10 @@ export default function LoginPage() {
       if (res.ok) {
         router.push("/admin");
       } else {
-        setError("Wrong password");
+        setError(res.status === 401 ? "Wrong password" : "Admin sign-in is unavailable. Try again later.");
       }
+    } catch {
+      setError("Could not reach the sign-in service. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -49,7 +52,7 @@ export default function LoginPage() {
               <span className="text-2xl">⚠️</span> Restricted Area
             </p>
             <p className="text-xs text-red-800 leading-relaxed font-medium">
-              This system is for the exclusive use of <strong>Aditya Rao</strong>. Unauthorized access attempts are actively monitored and logged. Proceed only if you are authorized.
+              This system is for the exclusive use of <strong>Aditya</strong>. Unauthorized access attempts are actively monitored and logged. Proceed only if you are authorized.
             </p>
           </div>
 
@@ -57,10 +60,9 @@ export default function LoginPage() {
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") handleLogin(e as any);
-            }}
             placeholder="Password"
+            autoComplete="current-password"
+            required
             className="p-3 bg-bg rounded-lg text-primary border border-border focus:border-yellow-500/50 outline-none transition-colors"
           />
           {error && <p className="text-red-500 text-xs text-center">{error}</p>}

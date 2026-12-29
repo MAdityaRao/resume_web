@@ -8,14 +8,14 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        bg: "#F7F7F2",
-        card: "#FFFFFF",
-        border: "rgba(31, 35, 48, 0.10)",
-        primary: "#1F2330",
-        secondary: "#686D7D",
-        ink: "#1F2330",
-        mint: "#BFE5D5",
-        coral: "#FF8066",
+        bg: "#F5F3ED",
+        card: "#FFFEFA",
+        border: "rgba(32, 35, 31, 0.14)",
+        primary: "#20231F",
+        secondary: "#656A62",
+        ink: "#20231F",
+        mint: "#DCE7D8",
+        coral: "#B45B3D",
         lilac: "#D7D1FF",
         sky: "#C8DCF8",
         "yellow-500": "#F6C85F",

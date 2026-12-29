@@ -1,10 +1,10 @@
-# Aditya Rao — Portfolio
+# Aditya — Portfolio
 
 A premium, AI-powered developer portfolio showcasing expertise in modern web technologies and AI integration.
 
 ## Features
 - **AI Voice Interaction**: Integrated live voice interface powered by LiveKit.
-- **Responsive Design**: Mobile-first approach with custom glassmorphism styling.
+- **Responsive Design**: Mobile-friendly layouts with swipeable project and skill sections.
 - **Smooth Animations**: High-fidelity motion transitions via Framer Motion.
 - **Easy Contact**: Clear access to email and phone details.
 
@@ -28,10 +28,19 @@ public/       # Static assets (images, CV, etc.)
    ```bash
    npm install
    ```
-2. Start the development server:
+2. Create `.env.local` in the project root and configure:
+   ```dotenv
+   ADMIN_PASSWORD=use-a-long-random-password
+   NEON_DATABASE_URL=your-neon-connection-string
+   LIVEKIT_URL=wss://your-livekit-host
+   LIVEKIT_API_KEY=your-livekit-api-key
+   LIVEKIT_API_SECRET=your-livekit-api-secret
+   ```
+   `ADMIN_PASSWORD` is required for admin sign-in and session validation. Store real values in your hosting provider's secret manager; do not commit them.
+3. Start the development server:
    ```bash
    npm run dev
    ```
 
 ## Documentation
-- Refer to [PRD.md](PRD.md) for detailed architecture, design specifications, and interaction guidelines.
+- Project summaries are available in [`public/project_readme/`](public/project_readme/).

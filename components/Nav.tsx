@@ -4,11 +4,11 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
 const links = [
-  { href: "#work", label: "Work" },
-  { href: "#agent", label: "Agent" },
+  { href: "#about", label: "About" },
+  { href: "#work", label: "Projects" },
+  { href: "#agent", label: "Portfolio Q&A" },
   { href: "#skills", label: "Skills" },
   { href: "#contact", label: "Contact" },
-  { href: "/admin", label: "Admin" },
 ];
 
 const NAV_OFFSET = 64;
@@ -35,50 +35,46 @@ export default function Nav() {
 
   return (
     <motion.header
-      initial={{ y: -100 }}
-      animate={{ y: 0 }}
+      initial={{ x: "-50%", y: -100 }}
+      animate={{ x: "-50%", y: 0 }}
       transition={{ type: "spring", stiffness: 80, damping: 18 }}
-      className="fixed top-3 left-1/2 z-50 w-[calc(100%-1.5rem)] max-w-6xl -translate-x-1/2 rounded-2xl border border-white/70 bg-white/65 shadow-[0_12px_40px_rgba(31,35,48,0.08)] backdrop-blur-2xl"
+      className="fixed left-1/2 top-3 z-50 w-[calc(100%-1.25rem)] max-w-6xl rounded-2xl border border-primary/10 bg-[#fffefa]/95 shadow-[0_8px_28px_rgba(32,35,31,0.08)] backdrop-blur-xl"
     >
-      <div className="mx-auto h-14 px-4 sm:px-5 flex items-center justify-between gap-4">
+      <div className="mx-auto flex h-14 items-center justify-between gap-3 px-3 sm:px-5">
         <a
           href="#top"
           onClick={(e) => handleScroll(e, "#top")}
-          className="flex items-center gap-3 font-display font-bold text-lg text-primary tracking-tight"
+          className="flex shrink-0 items-center gap-2.5 font-display text-lg font-bold tracking-tight text-primary"
         >
-          <span className="grid h-9 w-9 place-items-center rounded-full bg-primary text-sm text-white shadow-sm">AR</span>
+          <span className="grid h-9 w-9 place-items-center rounded-full bg-primary text-xs tracking-wide text-white">AR</span>
           <span>Aditya<span className="text-coral">.</span></span>
         </a>
 
               {/* Desktop Nav */}
-        <nav className="hidden md:flex items-center gap-8 font-mono text-xs uppercase tracking-widest text-secondary">
+        <nav className="hidden items-center gap-6 font-mono text-[10px] uppercase tracking-[0.12em] text-secondary lg:flex xl:gap-7">
           {links.map((l) => (
             <a
               key={l.href}
               href={l.href}
               onClick={(e) => handleScroll(e, l.href)}
-              className="relative group hover:text-primary transition-colors py-1 cursor-pointer select-none"
+              className="group relative cursor-pointer select-none py-1 transition-colors hover:text-primary"
             >
               {l.label}
               <span className="absolute -bottom-1 left-0 w-full h-0.5 bg-primary rounded-full scale-x-0 group-hover:scale-x-100 origin-left transition-transform duration-300" />
             </a>
           ))}
-          <motion.a
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.96 }}
-            href="/Aditya_Resume.docx"
-            download
-            className="px-4 py-2 rounded-full border border-border text-primary hover:border-primary transition-colors text-xs font-semibold"
-          >
+          <motion.a whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} href="/Aditya_Resume.docx" download className="rounded-full border border-border px-4 py-2 text-xs font-semibold text-primary transition-colors hover:border-primary">
             Resume
           </motion.a>
         </nav>
 
         {/* Mobile Menu Toggle */}
         <button
-          className="md:hidden relative w-9 h-9 flex flex-col items-center justify-center gap-1.5 rounded-full border border-border"
+          className="relative flex h-10 w-10 shrink-0 flex-col items-center justify-center gap-1.5 rounded-full border border-border lg:hidden"
           onClick={() => setIsOpen(!isOpen)}
-          aria-label="Toggle menu"
+          aria-label={isOpen ? "Close menu" : "Open menu"}
+          aria-expanded={isOpen}
+          aria-controls="mobile-navigation"
         >
           <motion.span
             animate={isOpen ? { rotate: 45, y: 5 } : { rotate: 0, y: 0 }}
@@ -103,19 +99,23 @@ export default function Nav() {
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.3 }}
-            className="md:hidden bg-bg border-t border-border overflow-hidden"
+            id="mobile-navigation"
+            className="overflow-hidden border-t border-border bg-[#fffefa] lg:hidden"
           >
-            <nav className="flex flex-col p-4 gap-2 font-mono text-sm uppercase text-secondary">
-              {links.map((l, i) => (
+            <nav className="grid grid-cols-2 gap-1 p-3 font-mono text-[11px] uppercase tracking-[0.08em] text-secondary sm:p-4">
+              {links.map((l) => (
                 <motion.a
                   key={l.href}
                   href={l.href}
-                  className="w-full rounded-xl px-4 py-3.5 hover:text-primary transition-colors"
+                  className="rounded-xl px-3 py-3.5 transition-colors hover:bg-bg hover:text-primary sm:px-4"
                   onClick={(e) => handleScroll(e, l.href)}
                 >
                   {l.label}
                 </motion.a>
               ))}
+              <a href="/Aditya_Resume.docx" download onClick={() => setIsOpen(false)} className="col-span-2 rounded-xl border border-border px-3 py-3.5 font-sans font-semibold normal-case tracking-normal text-primary sm:px-4">
+                Download resume
+              </a>
             </nav>
           </motion.div>
         )}

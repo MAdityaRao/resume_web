@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
 import { AccessToken } from "livekit-server-sdk";
 import { RoomAgentDispatch, RoomConfiguration } from "@livekit/protocol";
 
@@ -20,8 +21,8 @@ export async function POST() {
     );
   }
 
-  const identity = `visitor-${Math.random().toString(36).slice(2, 10)}`;
-  const roomName = `portfolio-${Math.random().toString(36).slice(2, 10)}`;
+  const identity = `visitor-${randomUUID()}`;
+  const roomName = `portfolio-${randomUUID()}`;
 
   const at = new AccessToken(apiKey, apiSecret, {
     identity,

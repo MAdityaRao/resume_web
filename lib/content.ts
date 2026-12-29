@@ -39,7 +39,7 @@ export type Project = {
   role: string;
   stack: string[];
   points: string[];
-  link?: string;
+  link: string;
   metric?: string;
 };
 
