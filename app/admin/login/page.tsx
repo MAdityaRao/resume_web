@@ -24,8 +24,10 @@ export default function LoginPage() {
 
       if (res.ok) {
         router.push("/admin");
+      } else if (res.status === 503) {
+        setError("Admin login is not configured. Set ADMIN_PASSWORD in .env.local and restart the server.");
       } else {
-        setError(res.status === 401 ? "Wrong password" : "Admin sign-in is unavailable. Try again later.");
+        setError(res.status === 401 ? "Wrong password" : "Admin sign-in failed. Try again later.");
       }
     } catch {
       setError("Could not reach the sign-in service. Check your connection and try again.");

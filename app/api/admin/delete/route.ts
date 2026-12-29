@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { pool } from "@/lib/db";
+import { getPool } from "@/lib/db";
 import { isAdminSessionValid } from "@/lib/adminAuth";
 
 export async function POST(req: Request) {
@@ -29,10 +29,11 @@ export async function POST(req: Request) {
   }
 
   try {
-    await pool.query("DELETE FROM resume_agent_logs WHERE id = $1", [id]);
+    await getPool().query("DELETE FROM resume_agent_logs WHERE id = $1", [id]);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Database error:", error);
-    return NextResponse.json({ success: false, message: "Server error" }, { status: 500 });
+    const status = error instanceof Error && error.message === "NEON_DATABASE_URL is not configured" ? 503 : 500;
+    return NextResponse.json({ success: false, message: "Database unavailable" }, { status });
   }
 }

@@ -6,7 +6,10 @@ export async function POST(req: Request) {
   const expectedPassword = process.env.ADMIN_PASSWORD;
   if (!expectedPassword) {
     console.error("ADMIN_PASSWORD is not configured");
-    return NextResponse.json({ success: false, message: "Admin sign-in is unavailable" }, { status: 500 });
+    return NextResponse.json(
+      { success: false, message: "Admin sign-in is not configured" },
+      { status: 503 }
+    );
   }
 
   let body: unknown;

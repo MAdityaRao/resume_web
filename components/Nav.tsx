@@ -9,6 +9,7 @@ const links = [
   { href: "#agent", label: "Portfolio Q&A" },
   { href: "#skills", label: "Skills" },
   { href: "#contact", label: "Contact" },
+  { href: "/admin", label: "Admin" },
 ];
 
 const NAV_OFFSET = 64;
