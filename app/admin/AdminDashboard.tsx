@@ -16,6 +16,12 @@ type ConversationLine = {
   text: string;
 };
 
+function formatSessionDate(value: string | Date) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return `${date.getUTCDate()}/${date.getUTCMonth() + 1}`;
+}
+
 function getConversation(log: AdminLog): ConversationLine[] {
   let data: unknown = log.conversation;
   if (typeof data === "string") {
@@ -112,7 +118,7 @@ export default function AdminDashboard({ logs }: { logs: AdminLog[] }) {
                   {log.visitor_name || "Anonymous"}
                 </p>
                 <span className="text-[10px] text-secondary">
-                  {new Date(log.created_at).toLocaleDateString([], { month: 'numeric', day: 'numeric' })}
+                  {formatSessionDate(log.created_at)}
                 </span>
               </div>
             </button>
