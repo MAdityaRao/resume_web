@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 
 type Props = {
   mode: "ambient" | "live";
-  getLevels?: () => { local: Uint8Array | null; remote: Uint8Array | null } | number[] | null;
+  getLevels?: () => number[];
   active?: boolean;
   height?: number;
 };
@@ -12,7 +12,6 @@ type Props = {
 export default function Waveform({ mode, getLevels, active = true, height = 160 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
-  const tRef = useRef(0);
   const barsRef = useRef<number[]>([]);
 
   useEffect(() => {
@@ -53,30 +52,25 @@ export default function Waveform({ mode, getLevels, active = true, height = 160 
         return;
       }
 
-      tRef.current += 0.045;
-
       const bars = barsRef.current;
       const n = bars.length;
       const gap = Math.min(3, w * 0.008);
       const barW = (w - gap * (n - 1)) / n;
-      const levels = getLevels?.();
-      const numericLevels = Array.isArray(levels)
-        ? levels
-        : levels
-          ? [...(levels.local ?? []), ...(levels.remote ?? [])].map((value) => value / 255)
-          : [];
+      const levels = getLevels?.() ?? [];
+      // Overall loudness moves every bar, including the outer ones that are
+      // not hidden behind the call button. Silence stays flat.
+      const gate = (v: number) => Math.max(0, v - 0.08) / 0.92;
+      const loudness = levels.length ? gate(Math.max(...levels)) : 0;
 
       for (let i = 0; i < n; i++) {
-        const progress = i / (n - 1);
-        const centerDistance = Math.abs(progress * 2 - 1);
-        const signal = numericLevels.length
-          ? numericLevels[Math.min(numericLevels.length - 1, Math.floor(progress * numericLevels.length))]
-          : 0;
-        const idleMotion = 0.5 + 0.5 * Math.sin(tRef.current * 1.6 - progress * Math.PI * 5);
-        const target = 0.035 + Math.min(1, signal * 2.4) * (0.12 + (1 - centerDistance) * 0.38) + idleMotion * 0.035;
-        bars[i] += (target - bars[i]) * (target > bars[i] ? 0.42 : 0.16);
+        // mirrored: low frequencies in the middle, high at both edges
+        const fromCenter = Math.abs((i / (n - 1)) * 2 - 1);
+        const band = gate(levels[Math.round(fromCenter * (levels.length - 1))] ?? 0);
+        const target = 0.03 + (0.35 * loudness + 0.65 * band) * 0.68;
+        // rise quickly with the voice, fall more slowly
+        bars[i] += (target - bars[i]) * (target > bars[i] ? 0.5 : 0.18);
 
-        const barH = Math.max(2, bars[i] * h * 1.4);
+        const barH = Math.max(2, Math.min(h, bars[i] * h * 1.4));
         const x = i * (barW + gap);
         const y = (h - barH) / 2;
         const color = "255, 128, 102";

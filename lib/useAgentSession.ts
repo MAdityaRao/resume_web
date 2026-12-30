@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Room,
   RoomEvent,
@@ -13,7 +13,7 @@ import {
   LocalAudioTrack,
   DefaultReconnectPolicy,
 } from "livekit-client";
-import { DisconnectReason } from "@livekit/protocol";
+import { AgentSession, DisconnectReason } from "@livekit/protocol";
 
 export type SessionStatus =
   | "idle"
@@ -30,8 +30,74 @@ export type TranscriptLine = {
   ts: number;
 };
 
+// Session averages in milliseconds.
+export type PipelineLatency = {
+  stt: number | null;
+  llm: number | null;
+  tts: number | null;
+};
+
+const EMPTY_PIPELINE: PipelineLatency = { stt: null, llm: null, tts: null };
+
+// samples are in seconds
+function averageMs(samples: number[]): number | null {
+  if (!samples.length) return null;
+  return Math.round((samples.reduce((sum, v) => sum + v, 0) / samples.length) * 1000);
+}
+
+// livekit-client's default range (-100 to -80 dB) pins speech at full scale,
+// so set one that leaves room for quiet and loud voices to look different.
+const ANALYSER_OPTS = {
+  fftSize: 1024,
+  smoothingTimeConstant: 0.5,
+  minDecibels: -85,
+  maxDecibels: -25,
+};
+
 function uid() {
   return Math.random().toString(36).slice(2, 10);
+}
+
+type LatencyStats = RTCStats & {
+  currentRoundTripTime?: number;
+  roundTripTime?: number;
+  nominated?: boolean;
+  state?: string;
+};
+
+function latencyFromStats(report: RTCStatsReport | undefined): number | null {
+  if (!report) return null;
+
+  let candidatePairRtt: number | null = null;
+  let outboundRtt: number | null = null;
+  let inboundRtt: number | null = null;
+
+  report.forEach((raw) => {
+    const stats = raw as LatencyStats;
+
+    if (
+      stats.type === "candidate-pair" &&
+      stats.state === "succeeded" &&
+      typeof stats.currentRoundTripTime === "number"
+    ) {
+      if (stats.nominated || candidatePairRtt === null) {
+        candidatePairRtt = stats.currentRoundTripTime * 1000;
+      }
+    } else if (
+      stats.type === "outbound-rtp" &&
+      typeof stats.roundTripTime === "number"
+    ) {
+      outboundRtt = stats.roundTripTime * 1000;
+    } else if (
+      stats.type === "inbound-rtp" &&
+      typeof stats.roundTripTime === "number"
+    ) {
+      inboundRtt = stats.roundTripTime * 1000;
+    }
+  });
+
+  const rtt = candidatePairRtt ?? outboundRtt ?? inboundRtt;
+  return rtt === null ? null : Math.max(0, Math.round(rtt));
 }
 
 // College / campus wifi is frequently locked down to TCP 443 only —
@@ -55,11 +121,16 @@ export function useAgentSession() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [transcript, setTranscript] = useState<TranscriptLine[]>([]);
   const [agentSpeaking, setAgentSpeaking] = useState(false);
+  const [latencyMs, setLatencyMs] = useState<number | null>(null);
 
+  const [pipelineLatency, setPipelineLatency] = useState<PipelineLatency>(EMPTY_PIPELINE);
+
+  const latencySamplesRef = useRef({ stt: [] as number[], llm: [] as number[], tts: [] as number[] });
   const roomRef = useRef<Room | null>(null);
   const localAnalyserRef = useRef<{ analyser: AnalyserNode; cleanup: () => void } | null>(null);
   const remoteAnalyserRef = useRef<{ analyser: AnalyserNode; cleanup: () => void } | null>(null);
   const remoteAudioElementsRef = useRef<Set<HTMLMediaElement>>(new Set());
+  const remoteAudioTrackRef = useRef<RemoteAudioTrack | null>(null);
 
   const pushLine = useCallback((from: "you" | "agent", text: string) => {
     if (!text || !text.trim()) return;
@@ -87,6 +158,8 @@ export function useAgentSession() {
     remoteAnalyserRef.current?.cleanup();
     localAnalyserRef.current = null;
     remoteAnalyserRef.current = null;
+    remoteAudioTrackRef.current = null;
+    setLatencyMs(null);
   }, []);
 
   const attachRoomListeners = useCallback(
@@ -99,12 +172,10 @@ export function useAgentSession() {
             el.autoplay = true;
             remoteAudioElementsRef.current.add(el);
             document.body.appendChild(el);
+            remoteAudioTrackRef.current = track as RemoteAudioTrack;
 
             try {
-              remoteAnalyserRef.current = createAudioAnalyser(track as RemoteAudioTrack, {
-                fftSize: 512,
-                smoothingTimeConstant: 0.75,
-              });
+              remoteAnalyserRef.current = createAudioAnalyser(track as RemoteAudioTrack, ANALYSER_OPTS);
             } catch {
               // analyser is a visual nicety only — call still works without it
             }
@@ -120,6 +191,7 @@ export function useAgentSession() {
         if (track.kind === Track.Kind.Audio) {
           remoteAnalyserRef.current?.cleanup();
           remoteAnalyserRef.current = null;
+          remoteAudioTrackRef.current = null;
         }
       });
 
@@ -151,6 +223,33 @@ export function useAgentSession() {
         }
       });
 
+      // The agent SDK publishes each finished chat message, with its timing
+      // metrics, on this topic. Average them here.
+      room.registerByteStreamHandler("lk.agent.session", async (reader) => {
+        try {
+          const chunks = await reader.readAll();
+          const bytes = new Uint8Array(await new Blob(chunks as BlobPart[]).arrayBuffer());
+          const { message } = AgentSession.AgentSessionMessage.fromBinary(bytes);
+          if (message.case !== "event" || message.value.event.case !== "conversationItemAdded") return;
+          const item = message.value.event.value.item?.item;
+          if (item?.case !== "message") return;
+          const metrics = item.value.metrics;
+
+          const samples = latencySamplesRef.current;
+          if (metrics?.transcriptionDelay !== undefined) samples.stt.push(metrics.transcriptionDelay);
+          if (metrics?.llmNodeTtft !== undefined) samples.llm.push(metrics.llmNodeTtft);
+          if (metrics?.ttsNodeTtfb !== undefined) samples.tts.push(metrics.ttsNodeTtfb);
+
+          setPipelineLatency({
+            stt: averageMs(samples.stt),
+            llm: averageMs(samples.llm),
+            tts: averageMs(samples.tts),
+          });
+        } catch {
+          // a missed update only leaves one turn out of the average
+        }
+      });
+
       room.registerTextStreamHandler("lk.transcription", async (reader, participantInfo) => {
         try {
           const text = await reader.readAll();
@@ -168,10 +267,7 @@ export function useAgentSession() {
     const micPub = room.localParticipant.getTrackPublication(Track.Source.Microphone);
     if (micPub?.track) {
       try {
-        localAnalyserRef.current = createAudioAnalyser(micPub.track as LocalAudioTrack, {
-          fftSize: 512,
-          smoothingTimeConstant: 0.75,
-        });
+        localAnalyserRef.current = createAudioAnalyser(micPub.track as LocalAudioTrack, ANALYSER_OPTS);
       } catch {
         // analyser is a visual nicety only
       }
@@ -226,6 +322,8 @@ export function useAgentSession() {
     if (roomRef.current) return;
     setErrorMessage(null);
     setStatus("connecting");
+    setPipelineLatency(EMPTY_PIPELINE);
+    latencySamplesRef.current = { stt: [], llm: [], tts: [] };
 
     try {
       const res = await fetch("/api/token", { method: "POST" });
@@ -277,39 +375,79 @@ export function useAgentSession() {
     [status, pushLine]
   );
 
-  // Returns a flat array of normalized levels (0-1) for the UI's radial
-  // spectrum, mixing local + remote so the orb animates for both sides
-  // of the conversation. Consumers should treat this as best-effort.
+  // Returns levels (0-1) for 24 frequency bands of the voice range, low to
+  // high, taking whichever side (visitor or agent) is louder in each band.
   const getLevels = useCallback((): number[] => {
-    const sample = (wrapper: { analyser: AnalyserNode } | null, bins: number) => {
-      if (!wrapper) return null;
-      const data = new Uint8Array(wrapper.analyser.frequencyBinCount);
-      wrapper.analyser.getByteTimeDomainData(data);
-      const step = Math.max(1, Math.floor(data.length / bins));
-      const out: number[] = [];
-      for (let i = 0; i < bins; i++) {
-        const v = data[i * step] ?? 128;
-        out.push(Math.min(1, Math.abs(v - 128) / 128));
+    const BANDS = 24;
+    const out = new Array<number>(BANDS).fill(0);
+
+    for (const wrapper of [localAnalyserRef.current, remoteAnalyserRef.current]) {
+      if (!wrapper) continue;
+      const { analyser } = wrapper;
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      analyser.getByteFrequencyData(data);
+
+      const hzPerBin = analyser.context.sampleRate / analyser.fftSize;
+      const first = Math.max(1, Math.round(80 / hzPerBin));
+      const last = Math.min(data.length, Math.round(4000 / hzPerBin));
+      const width = (last - first) / BANDS;
+
+      for (let i = 0; i < BANDS; i++) {
+        const from = Math.floor(first + i * width);
+        const to = Math.max(from + 1, Math.floor(first + (i + 1) * width));
+        let sum = 0;
+        for (let j = from; j < to; j++) sum += data[j] ?? 0;
+        out[i] = Math.max(out[i], sum / (to - from) / 255);
       }
-      return out;
+    }
+
+    return out;
+  }, []);
+
+  useEffect(() => {
+    if (status !== "live") return;
+
+    let cancelled = false;
+
+    const updateLatency = async () => {
+      const room = roomRef.current;
+      if (!room) return;
+
+      const micPub = room.localParticipant.getTrackPublication(Track.Source.Microphone);
+      const tracks = [
+        micPub?.track as LocalAudioTrack | undefined,
+        remoteAudioTrackRef.current,
+      ].filter((track): track is LocalAudioTrack | RemoteAudioTrack => Boolean(track));
+
+      let measured: number | null = null;
+      for (const track of tracks) {
+        try {
+          const report = await track.getRTCStatsReport();
+          measured = latencyFromStats(report) ?? measured;
+          if (measured !== null) break;
+        } catch {
+          // Stats can be temporarily unavailable while a track is reconnecting.
+        }
+      }
+
+      if (!cancelled) setLatencyMs(measured);
     };
 
-    const bins = 24;
-    const local = sample(localAnalyserRef.current, bins);
-    const remote = sample(remoteAnalyserRef.current, bins);
-
-    if (!local && !remote) return [];
-    if (!local) return remote as number[];
-    if (!remote) return local;
-
-    return local.map((v, i) => Math.max(v, remote[i]));
-  }, []);
+    void updateLatency();
+    const interval = window.setInterval(() => void updateLatency(), 2000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [status]);
 
   return {
     status,
     errorMessage,
     transcript,
     agentSpeaking,
+    latencyMs,
+    pipelineLatency,
     connect,
     disconnect,
     sendChatMessage,

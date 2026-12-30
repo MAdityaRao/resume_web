@@ -13,12 +13,17 @@ const SUGGESTED_QUESTIONS = [
 ];
 
 export default function AgentConsole() {
-  const { status, transcript, connect, disconnect, sendChatMessage, getLevels, errorMessage } = useAgentSession();
+  const { status, transcript, connect, disconnect, sendChatMessage, getLevels, errorMessage, pipelineLatency } =
+    useAgentSession();
   const [draft, setDraft] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const live = status === "live";
   const connecting = status === "connecting";
   const reconnecting = status === "reconnecting";
+  // One figure: the mean of the STT, LLM and TTS averages, once all three exist.
+  const { stt, llm, tts } = pipelineLatency;
+  const averageLatency =
+    stt !== null && llm !== null && tts !== null ? Math.round((stt + llm + tts) / 3) : null;
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -59,6 +64,20 @@ export default function AgentConsole() {
             <div className="absolute left-8 top-8 flex items-center gap-2 text-xs font-mono uppercase tracking-[0.16em] text-secondary">
               <span className={`h-2 w-2 rounded-full ${live ? "bg-mint animate-pulse" : "bg-coral"}`} />
               {live ? "Connected" : reconnecting ? "Reconnecting" : connecting ? "Connecting" : "Standby"}
+            </div>
+            <div className="absolute right-8 top-8 text-right font-mono">
+              <div className="text-[10px] uppercase tracking-[0.16em] text-secondary">Avg latency</div>
+              <div
+                className={`mt-1 flex items-center justify-end gap-1.5 text-xs font-semibold ${
+                  averageLatency === null
+                    ? "text-secondary"
+                    : averageLatency <= 800
+                      ? "text-mint"
+                      : "text-coral"
+                }`}
+              >
+                {averageLatency !== null ? `${averageLatency} ms` : live ? "Measuring" : "--"}
+              </div>
             </div>
 
             <motion.button
