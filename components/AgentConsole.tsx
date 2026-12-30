@@ -20,10 +20,11 @@ export default function AgentConsole() {
   const live = status === "live";
   const connecting = status === "connecting";
   const reconnecting = status === "reconnecting";
-  // One figure: the mean of the STT, LLM and TTS averages, once all three exist.
-  const { stt, llm, tts } = pipelineLatency;
-  const averageLatency =
-    stt !== null && llm !== null && tts !== null ? Math.round((stt + llm + tts) / 3) : null;
+  // One figure: the mean of whichever of STT, LLM and TTS have been measured.
+  const measured = Object.values(pipelineLatency).filter((value): value is number => value !== null);
+  const averageLatency = measured.length
+    ? Math.round(measured.reduce((sum, value) => sum + value, 0) / measured.length)
+    : null;
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -68,15 +69,17 @@ export default function AgentConsole() {
             <div className="absolute right-8 top-8 text-right font-mono">
               <div className="text-[10px] uppercase tracking-[0.16em] text-secondary">Avg latency</div>
               <div
-                className={`mt-1 flex items-center justify-end gap-1.5 text-xs font-semibold ${
+                className={`mt-1 flex items-center justify-end gap-1.5 text-sm font-bold ${
                   averageLatency === null
                     ? "text-secondary"
-                    : averageLatency <= 800
-                      ? "text-mint"
-                      : "text-coral"
+                    : averageLatency < 700
+                      ? "text-[#15803d]" // green
+                      : averageLatency <= 1200
+                        ? "text-[#a16207]" // yellow
+                        : "text-[#dc2626]" // red
                 }`}
               >
-                {averageLatency !== null ? `${averageLatency} ms` : live ? "Measuring" : "--"}
+                {averageLatency !== null ? `${averageLatency} ms` : "--"}
               </div>
             </div>
 
