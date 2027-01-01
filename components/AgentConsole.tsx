@@ -1,6 +1,6 @@
 "use client";
 
-import { Send, Mic, Square } from "lucide-react";
+import { Send, Phone, PhoneOff } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAgentSession } from "@/lib/useAgentSession";
@@ -20,6 +20,9 @@ export default function AgentConsole() {
   const live = status === "live";
   const connecting = status === "connecting";
   const reconnecting = status === "reconnecting";
+  // Call works only when there is no session; End only when there is one.
+  const canCall = !live && !connecting && !reconnecting;
+  const canEnd = live || reconnecting;
   // One figure: the mean of whichever of STT, LLM and TTS have been measured.
   const measured = Object.values(pipelineLatency).filter((value): value is number => value !== null);
   const averageLatency = measured.length
@@ -52,16 +55,6 @@ export default function AgentConsole() {
           className="glass-panel grid min-w-0 overflow-hidden rounded-2xl lg:grid-cols-[22rem_1fr]"
         >
           <div className="relative flex min-h-64 flex-col items-center justify-center border-b border-primary/10 p-6 sm:p-8 lg:border-b-0 lg:border-r">
-            {live ? (
-              <div className="pointer-events-none absolute inset-8 opacity-80" aria-hidden="true">
-                <Waveform mode="live" getLevels={getLevels} active height={180} />
-              </div>
-            ) : (
-              <div
-                className="pointer-events-none absolute left-8 right-8 top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-secondary/25"
-                aria-hidden="true"
-              />
-            )}
             <div className="absolute left-8 top-8 flex items-center gap-2 text-xs font-mono uppercase tracking-[0.16em] text-secondary">
               <span className={`h-2 w-2 rounded-full ${live ? "bg-mint animate-pulse" : "bg-coral"}`} />
               {live ? "Connected" : reconnecting ? "Reconnecting" : connecting ? "Connecting" : "Standby"}
@@ -83,25 +76,43 @@ export default function AgentConsole() {
               </div>
             </div>
 
-            <motion.button
-              whileHover={{ scale: 1.04 }}
-              whileTap={{ scale: 0.96 }}
-              onClick={live || reconnecting ? disconnect : connect}
-              disabled={connecting}
-              aria-label={live ? "End voice session" : "Start voice session"}
-              className={`mt-8 grid h-36 w-36 place-items-center rounded-full border transition ${
-                live
-                  ? "border-coral/40 bg-coral/15 text-coral shadow-[0_18px_50px_rgba(255,128,102,0.18)]"
-                  : "border-primary/10 bg-white/75 text-primary shadow-[0_18px_50px_rgba(31,35,48,0.10)]"
-              }`}
-            >
-              <span className="flex flex-col items-center gap-3">
-                {live ? <Square size={22} /> : <Mic size={26} />}
-                <span className="text-xs font-semibold">
-                  {connecting ? "Waiting" : live ? "End call" : "Start call"}
+            <div className="mt-14 w-full" aria-hidden="true">
+              <Waveform getLevels={getLevels} active={live} height={120} />
+            </div>
+
+            <div className="mt-6 flex items-start justify-center gap-10">
+              <div className="flex flex-col items-center gap-2">
+                <motion.button
+                  type="button"
+                  whileHover={canCall ? { scale: 1.06 } : undefined}
+                  whileTap={canCall ? { scale: 0.94 } : undefined}
+                  onClick={connect}
+                  disabled={!canCall}
+                  aria-label="Start call"
+                  className="grid h-16 w-16 place-items-center rounded-full bg-[#15803d] text-white shadow-lg transition disabled:cursor-not-allowed disabled:bg-secondary/20 disabled:text-secondary/60 disabled:shadow-none"
+                >
+                  <Phone size={24} className={connecting ? "animate-pulse" : ""} />
+                </motion.button>
+                <span className="text-xs font-semibold text-secondary">
+                  {connecting ? "Calling…" : "Call"}
                 </span>
-              </span>
-            </motion.button>
+              </div>
+
+              <div className="flex flex-col items-center gap-2">
+                <motion.button
+                  type="button"
+                  whileHover={canEnd ? { scale: 1.06 } : undefined}
+                  whileTap={canEnd ? { scale: 0.94 } : undefined}
+                  onClick={disconnect}
+                  disabled={!canEnd}
+                  aria-label="End call"
+                  className="grid h-16 w-16 place-items-center rounded-full bg-[#dc2626] text-white shadow-lg transition disabled:cursor-not-allowed disabled:bg-secondary/20 disabled:text-secondary/60 disabled:shadow-none"
+                >
+                  <PhoneOff size={24} />
+                </motion.button>
+                <span className="text-xs font-semibold text-secondary">End</span>
+              </div>
+            </div>
             {errorMessage && (
               <p className="mt-5 max-w-xs text-center text-xs leading-5 text-coral">{errorMessage}</p>
             )}

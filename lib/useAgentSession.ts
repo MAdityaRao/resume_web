@@ -127,6 +127,7 @@ export function useAgentSession() {
 
   const latencySamplesRef = useRef({ stt: [] as number[], llm: [] as number[], tts: [] as number[] });
   const roomRef = useRef<Room | null>(null);
+  const connectingRef = useRef(false);
   const localAnalyserRef = useRef<{ analyser: AnalyserNode; cleanup: () => void } | null>(null);
   const remoteAnalyserRef = useRef<{ analyser: AnalyserNode; cleanup: () => void } | null>(null);
   const remoteAudioElementsRef = useRef<Set<HTMLMediaElement>>(new Set());
@@ -319,7 +320,11 @@ export function useAgentSession() {
   );
 
   const connect = useCallback(async () => {
-    if (roomRef.current) return;
+    // roomRef stays empty while connecting, so also block a second click here
+    if (roomRef.current || connectingRef.current) return;
+    connectingRef.current = true;
+    // a new call starts with an empty transcript
+    setTranscript([]);
     setErrorMessage(null);
     setStatus("connecting");
     setPipelineLatency(EMPTY_PIPELINE);
@@ -336,6 +341,8 @@ export function useAgentSession() {
       await room.localParticipant.setMicrophoneEnabled(true);
       await attachMicAnalyser(room);
 
+      // the call may have dropped while waiting for the microphone
+      if (roomRef.current !== room) return;
       setStatus("live");
     } catch (err) {
       console.error(err);
@@ -352,6 +359,8 @@ export function useAgentSession() {
       room?.disconnect();
       cleanupMedia();
       setAgentSpeaking(false);
+    } finally {
+      connectingRef.current = false;
     }
   }, [attachMicAnalyser, cleanupMedia, connectWithFallback]);
 

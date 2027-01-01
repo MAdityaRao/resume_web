@@ -3,13 +3,12 @@
 import { useEffect, useRef } from "react";
 
 type Props = {
-  mode: "ambient" | "live";
   getLevels?: () => number[];
   active?: boolean;
   height?: number;
 };
 
-export default function Waveform({ mode, getLevels, active = true, height = 160 }: Props) {
+export default function Waveform({ getLevels, active = true, height = 120 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const barsRef = useRef<number[]>([]);
@@ -46,17 +45,12 @@ export default function Waveform({ mode, getLevels, active = true, height = 160 
         return;
       }
       ctx.clearRect(0, 0, w, h);
-      if (mode !== "live" || !active) {
-        ctx.fillStyle = "rgba(104, 109, 125, 0.28)";
-        ctx.fillRect(0, h / 2 - 1, w, 2);
-        return;
-      }
-
       const bars = barsRef.current;
       const n = bars.length;
       const gap = Math.min(3, w * 0.008);
       const barW = (w - gap * (n - 1)) / n;
-      const levels = getLevels?.() ?? [];
+      // no call: no levels, so the bars settle into a flat grey line
+      const levels = active ? (getLevels?.() ?? []) : [];
       // Overall loudness moves every bar, including the outer ones that are
       // not hidden behind the call button. Silence stays flat.
       const gate = (v: number) => Math.max(0, v - 0.08) / 0.92;
@@ -73,10 +67,10 @@ export default function Waveform({ mode, getLevels, active = true, height = 160 
         const barH = Math.max(2, Math.min(h, bars[i] * h * 1.4));
         const x = i * (barW + gap);
         const y = (h - barH) / 2;
-        const color = "255, 128, 102";
-        ctx.fillStyle = `rgba(${color}, 0.88)`;
+        const color = active ? "255, 128, 102" : "104, 109, 125";
+        ctx.fillStyle = `rgba(${color}, ${active ? 0.9 : 0.3})`;
         ctx.shadowColor = `rgba(${color}, 0.25)`;
-        ctx.shadowBlur = 10;
+        ctx.shadowBlur = active ? 10 : 0;
         roundRect(ctx, x, y, barW, barH, Math.min(barW / 2, 4));
         ctx.fill();
       }
@@ -90,7 +84,7 @@ export default function Waveform({ mode, getLevels, active = true, height = 160 
       resizeObserver.disconnect();
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [mode, getLevels, active]);
+  }, [getLevels, active]);
 
   return (
     <canvas
